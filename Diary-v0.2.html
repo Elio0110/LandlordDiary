@@ -1,0 +1,110 @@
+<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>房东日记 · 桂花里</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#344b42;background:#faf4e6;font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif;user-select:none}main{width:min(94%,1280px);margin:3vh auto}header,nav,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font:900 34px STSong,SimSun,serif;letter-spacing:4px;margin:0}small{font-size:14px;color:#776a52}header{padding-bottom:14px;border-bottom:1px solid #dbcfb6}button{font:inherit;color:inherit;cursor:pointer;border:1px solid #d7cab1;background:#fffcf2;border-radius:10px;padding:8px 16px}button:hover{background:#f1dfbc}button:disabled{opacity:.5;cursor:default}.primary{background:#26594e;color:white;border:none}.primary:hover{background:#407664}h2{margin:0;font-size:22px}.bar{margin:18px 0 12px}#scene{position:relative;touch-action:none;overflow:hidden;border-radius:18px;background:#bfd8cb;box-shadow:0 5px 0 #deccb0}svg{display:block;width:100%;overflow:visible}.room,.person,.label,.bubble{position:absolute}.room{height:76%;top:13%;border-radius:5px;pointer-events:none}.target{box-shadow:inset 0 0 0 5px #ffe689;background:#ffef981f}.affected{outline:4px dashed #e9a449;outline-offset:-5px}.person{cursor:grab;width:11.5%;touch-action:none;transform-origin:center bottom;z-index:3}.person:hover,.selected{filter:drop-shadow(0 0 5px #fff5ac)}.label{bottom:-8%;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:30px;background:#fff6db;color:#483b31;font-weight:bold;font-size:clamp(11px,1.12vw,15px);padding:2px 10px;box-shadow:0 2px 4px #4223}.sad .label,.bad{background:#af4936;color:white}.bubble{bottom:102%;left:50%;transform:translateX(-50%);background:#fffdf4;padding:5px 9px;border-radius:10px;white-space:nowrap;font-size:clamp(11px,1.1vw,15px);color:#513527;box-shadow:0 2px 6px #3e28252b;pointer-events:none}.bubble:after{content:"";position:absolute;top:99%;left:45%;border:6px solid transparent;border-top-color:#fffdf4}.ghost{position:fixed;z-index:9;width:105px;pointer-events:none;transform:translate(-50%,-65%) rotate(-8deg);filter:drop-shadow(0 9px 6px #301d1f55)}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.card{display:flex;align-items:center;gap:8px;text-align:left;padding:9px;cursor:grab;touch-action:none}.card svg{width:22%;flex-shrink:0}.card span{font-size:14px}.card b{font-size:16px;display:block}.card.bad:hover{background:#953e30}.chosen{outline:3px solid #dfa537}
+footer{background:#ebe2cd;border-radius:14px;padding:13px 18px}strong{font-size:24px}#note{min-height:30px;margin-top:14px;color:#92502d}dialog{border:0;border-radius:18px;color:inherit;background:#fff8e9;width:min(430px,95%);padding:30px}dialog::backdrop{background:#1c32336b}
+.breathe,.arm,.head,.sway,.read,.shiver,.foot,.tail{transform-box:fill-box;transform-origin:50% 90%;animation:breathe 2.6s ease-in-out infinite alternate}.arm{transform-origin:10% 10%;animation:strum .32s ease-in-out infinite alternate}.sway,.foot{animation:sway .7s ease-in-out infinite alternate}.head{animation:sway 2s ease-in-out infinite alternate}.read{animation:breathe 1s infinite alternate}.shiver{animation:shake 1.6s infinite}.blink{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}.music{animation:float 2s infinite}.tail{animation:sway 1s infinite alternate}.relief{animation:jump .65s}.alert{animation:jump .34s}.sad .breathe{animation-duration:.65s}
+@keyframes breathe{to{transform:scaleY(.964)}}@keyframes sway{from{transform:rotate(-6deg)}to{transform:rotate(7deg)}}@keyframes shake{10%,20%{transform:translateX(-3px)}15%,25%{transform:translateX(3px)}}@keyframes strum{to{transform:rotate(19deg)}}@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.05)}}@keyframes float{to{transform:translate(12px,-32px);opacity:0}}@keyframes jump{45%{transform:translateY(-10px)}}
+@media(max-width:850px){#cards{grid-template-columns:1fr 1fr}.card svg{width:40px}header,footer,.bar{flex-wrap:wrap}body{font-size:14px}.card{padding:4px}main{min-width:650px}}
+</style>
+<main><header><h1>房东日记</h1><small>桂花里　/　东楼二层　 ·　 试玩 0.2</small><nav><button id="undo">↶ 撤销</button><button id="reset">重排本幕</button><button id="help">规则</button></nav></header>
+<div class="bar"><h2 id="title"></h2><div id="task"></div></div>
+<div id="scene"></div><div id="note" aria-live="polite"></div><div id="cards"></div>
+<footer><div id="bill"></div><div id="delta"></div><button id="done" class="primary">签约结算 →</button></footer>
+<p><small>拖小人或下方名片到房间，拖到另一人身上可互换。也可以点选再点目的地。按 Esc 取消，Ctrl + Z 撤销。</small></p></main><dialog id="dialog"></dialog>
+<script>
+const $=id=>document.getElementById(id), S=(x,y,s,body)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+body+'</g>',R=(x,y,w,h,c,r=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"/>', C=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>',P=(d,c='none',stroke='none',w=1)=>'<path d="'+d+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>',A=(n,b)=>'<g class="'+n+'">'+b+'</g>', seq=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),V=(v,b)=>'<svg viewBox="'+v+'" xmlns="http://www.w3.org/2000/svg">'+b+'</svg>';
+const ink='#453431',skin='#ffc997',cream='#fff1c6',green='#477965',wood='#915439',gold='#efab48';
+function plant(x,y,s){return S(x,y,s,seq(7,i=>'<ellipse cx="0" cy="-18" rx="7" ry="22" fill="'+['#3c7057','#7a9843','#a4b950'][i%3]+'" transform="rotate('+(i*26-78)+')"/>')+P('M-15 0H15L11 22H-11Z','#b65b38')+R(-17,-3,34,7,'#eb975e',3))}
+function books(x,y){return S(x,y,1,seq(7,i=>R(i*9,i%3*4,8,32-i%3*4,[green,cream,'#b45941',gold][i%4],1)+R(i*9,22,8,2,'#fff8')))}
+function cat(){return S(85,109,.6,A('tail',P('M12 33Q42 36 32 16','none','#ca6928',9))+R(-12,7,32,31,'#ed8b39',12)+P('M-17 1L-17 -16L-6 -9H6L17 -16V3Q17 15 0 15Q-17 14 -17 1','#f99f45')+C(-7,0,2,ink)+C(7,0,2,ink)+C(0,6,4,cream))}
+function room(i){
+let wall=['#aac1a0','#edbc89','#a0bdc0'][i],sky=['#a8dbdb','#f4ab71','#606495'][stage],w=i===1?202:48;
+return S(i*400,0,1,R(0,52,400,287,wall)+R(0,240,400,68,'#906043')+R(0,245,400,60,'#c28151')+seq(16,k=>R(k*26,245,2,60,'#955b3960'))+P('M0 53L24 78V300L0 358ZM400 53L376 78V300L400 358Z','#69432940')+P('M0 365L24 300H376L400 365Z','#dba56b')+seq(4,k=>R(3,300+k*17,394,2,'#a76e48'))+seq(13,k=>P('M'+(26+k*29)+' 300l'+(k-6)*4+' 65','none','#ae714b',1.5))+
+S(w,92,1,R(-8,-7,150,140,wood,5)+R(-3,-2,140,130,cream)+R(0,0,134,125,sky)+C(96,31,15,cream)+seq(9,k=>C(k*14+10,97+Math.sin(k)*9,17,['#668954','#789c56','#98ae5c'][k%3]))+R(0,105,134,20,'#648453')+R(64,0,6,125,cream)+R(0,51,134,5,cream)+R(-14,126,161,8,'#b6784d',2)+P('M-7 0H29Q24 64 10 77L22 121H-8Z','#fff3d1')+P('M141 0H116Q115 60 129 77L115 121H142Z','#fff3d1')+plant(94,111,.62))+
+S(i===1?54:246,117,1,R(-8,35,105,7,wood,2)+books(0,3)+plant(77,20,.65)+R(4,59,68,50,wood,2)+R(9,64,58,40,cream)+C(48,76,8,gold)+P('M10 102L28 78L44 96L54 87L66 103Z',green))+
+S(i===1?37:202,244,1,R(0,0,154,59,wood,5)+R(4,4,146,16,cream,4)+R(6,23,142,32,'#bf7953',2)+C(77,39,4,gold)+plant(125,-21,.9)+books(14,-32))+
+S(i===1?220:41,253,1,R(0,-13,127,63,green,14)+R(5,8,117,31,'#e7c587',8)+R(20,-8,45,25,cream,7)+R(73,-4,33,22,'#bd6047',6)+R(-6,5,17,45,'#568873',7)+R(116,5,17,45,'#568873',7))+
+P('M52 308H348L370 356H30Z',['#c57452','#659481','#b76a52'][i])+P('M56 312H344L359 351H41Z','none','#f3daaa',2)+
+(stage===0?P('M'+w+' 93l135 0 70 206h-135Z','#fff3af35'):R(0,61,400,302,stage===1?'#d36c261a':'#29326255'))+R(197,60,4,45,ink)+C(199,112,66,'url(#glow)')+C(199,113,12,'#fff4b7')+P('M170 111Q199 70 228 111Z','#bf6542')+R(0,54,15,311,wood)+R(385,54,15,311,wood)+R(0,60,400,17,'#50311f3d')+R(156,49,88,30,'#284e44',7)+'<text x="200" y="70" fill="#ffebbd" text-anchor="middle" font-size="17" font-weight="bold">'+(201+i)+' · '+cap[i]+'人</text>')}
+function house(){return V('0 0 1200 430','<defs><radialGradient id="glow"><stop stop-color="#fffbaa"/><stop offset="1" stop-color="#ffe48b" stop-opacity="0"/></radialGradient></defs>'+R(0,0,1200,430,'#e4c99c')+seq(3,room)+(stage===2?R(792,76,16,284,'#65bfb1',6):'')+R(0,0,1200,52,'#a34f34')+seq(48,i=>S(i*25,0,1,R(0,-8,22,54,'#c76944',6)+R(3,0,4,41,'#de8960',2)+R(0,38,22,9,'#913d2d',4)))+R(0,48,1200,9,'#693a2c')+R(0,365,1200,65,'#ac845c')+seq(50,i=>R(i*25,383,5,47,green))+R(0,379,1200,9,'#305947',3)+seq(4,i=>S(13+i*390,394,1,plant(0,0,.94)+plant(22,4,.7)+seq(5,k=>C(k*9-9,k%2*6-12,6,k%2?'#e98573':cream))+R(-18,3,65,22,wood,3))))}
+
+const names=['阿弦','小满','阿梨','小余'],rent=[1400,1600,1200,1000],cap=[2,2,2],colors=['#bb5138','#54799a','#478473','#da9131'],hair=['#513630','#312f39','#703c29','#403531']
+function actor(i,bad=false,hover=false,mini=false){
+let h=hair[i],col=colors[i],stress=bad&&!hover
+let face=C(50,42,34,h)+(i===2?C(74,13,15,h)+R(62,18,20,6,gold,3):'')+C(19,53,7,skin)+C(81,53,7,skin)+R(20,25,60,51,skin,24)+[seq(5,k=>C(24+k*13,23+(k%2)*4,13,h)),P('M16 45Q10 5 55 8Q91 9 82 47L68 24L60 36L57 25L22 40Z',h),P('M17 49Q13 7 48 10Q85 5 83 47Q65 38 53 22Q38 40 17 49',h),P('M18 48Q13 14 35 14L29 4L56 10L66 3Q94 20 80 42L66 30L55 36L43 30Z',h)][i]+C(30,59,5,'#f4887188')+C(70,59,5,'#f4887188')+A('blink',stress?P('M30 47L41 52L31 55M70 47L59 52L69 55','none',ink,3):C(36,51,3,ink)+C(64,51,3,ink))+(i===1?P('M24 46q11 -5 23 0v6a11 10 0 0 1 -23 0ZM53 46q11 -5 23 0v6a11 10 0 0 1 -23 0ZM47 49H53','none',ink,2.4):'')+(hover?C(50,63,4,ink):P(stress?'M44 66Q50 58 56 66':'M44 61Q50 68 56 61','none',ink,2.5))+(bad?P('M31 40l10 4M69 40l-10 4','none',ink,3):'')
+if(mini)return V('5 -5 90 90',face)
+let arm=(d,x,y)=>P(d,'none',col,13)+C(x,y,7,skin)
+let action=[
+C(39,102,20,'#bf652e')+C(53,96,14,'#da7637')+P('M49 98L96 78','none',ink,8)+C(45,99,8,ink)+C(76,87,7,skin)+A('arm',arm('M29 84L41 97',41,97))+(stage?A('music','<text x="81" y="53" fill="#512f23" font-size="25">♫</text>'):''),
+A('read',P('M17 84L50 91L83 84V110L50 116L17 110Z','#fdf2cf',wood,3)+P('M50 92V113','none',wood,2)+C(20,100,6,skin)+C(80,100,6,skin)),
+arm('M30 84L24 103',24,103)+A('sway',arm('M70 84L82 106',82,106))+cat(),
+arm('M30 84L40 99',40,99)+A('read',R(43,83,21,27,cream,4)+C(63,96,6,skin)+P('M47 79q-6 -5 0 -10','none',cream,2))][i]
+if(stress)action=[arm('M25 85L44 60',44,60)+R(40,57,22,16,cream,4),arm('M26 86L16 54',16,54)+arm('M74 86L84 54',84,54),action,arm('M30 84L18 99',18,99)+arm('M70 84L82 99',82,99)][i]
+return V('-7 -6 114 150','<ellipse cx="50" cy="134" rx="44" ry="7" fill="#42251b44"/>'+A(stress?'shiver':i===0&&stage?'sway':'breathe',R(29,100,42,31,'#384957',8)+R(24,124,24,11,ink,5)+R(54,124,24,11,ink,5)+R(24,69,52,44,col,15)+A('head',face)+action))}
+let stage=0,origin=[0,0,1,2],pos=origin.slice(),historyList=[],selected=-1,drag=null,reply=0
+const rules=()=>['猫毛过敏，不能和阿梨同住'+(stage?'。弹琴':'傍晚才练琴'),stage?'怕同屋和隔壁的琴声':'白天备考，想独居',stage===2?'猫怕烟花，今晚想住 201':stage?'养猫，随遇而安':'猫想在 203 晒太阳','爱猫，想和阿梨同住']
+function score(a){
+let why=[a[0]===a[2]?'猫毛过敏':'',stage?(Math.abs(a[0]-a[1])<2&&!(stage===2&&a[0]+a[1]===3)?'琴声太吵':''):(a.filter(r=>r===a[1]).length>1?'想独居':''),stage===2&&a[2]!==0?'猫怕烟花':!stage&&a[2]!==2?'想晒太阳':'',a[3]!==a[2]?'想和猫住':'']
+let loss=why.reduce((s,w,i)=>s+(w?rent[i]/2:0),0),cost=a.filter((r,i)=>origin[i]!==r).length*150
+return {why,loss,cost,net:5200-loss-cost}}
+function best(){let b=-1;for(let n=0;n<81;n++){let a=names.map((_,i)=>Math.floor(n/3**i)%3);if(cap.every((c,r)=>a.filter(v=>v===r).length<=c))b=Math.max(b,score(a).net)}return b}
+function plan(i,r,j=-1){let a=pos.slice();if(j>=0){a[j]=a[i];a[i]=pos[j]}else a[i]=r;return cap.every((c,k)=>a.filter(v=>v===k).length<=c)?a:null}
+function amount(s){return '应收 5200　−　减租 '+s.loss+'　−　搬迁 '+s.cost+'　　 <strong>¥'+s.net+'</strong>'}
+function draw(message='',old=null){
+clearTimeout(reply);let s=score(pos)
+$('title').textContent=['01　午后 · 合租第一天','02　黄昏 · 隔壁开演唱会','03　入夜 · 河边放烟花'][stage]
+$('task').textContent=['先把四位租客安顿好','琴声传到同屋及左右隔壁','202 与 203 之间已隔音，猫想住 201'][stage]+'　目标 ¥'+(best()-(stage===2?0:150))
+$('scene').innerHTML=house()+cap.map((c,r)=>'<div class="room" style="left:'+(r*100/3+.6)+'%;width:32.1%"></div>').join('')+pos.map((r,i)=>{
+let n=pos.filter(k=>k===r).length,x=(r+.5)*100/3+(n===1?0:pos.indexOf(r)===i?-7.1:7.1)
+let b=s.why[i],rel=old&&old.why[i]&&!b,t=rel?['鼻子通了！','终于能看书了','不抖了，乖','猫选我了！'][i]:b?['阿嚏！',stage?'又是这首！':'能让我静静吗',stage?'它钻床底了':'想去 203 晒太阳','猫呢……'][i]:''
+return '<div data-i="'+i+'" class="person '+(b?'sad ':'')+(rel?'relief':b&&old&&!old.why[i]?'alert':'')+'" style="left:'+(x-5.75)+'%;bottom:20%">'+actor(i,!!b)+'<div class="label">'+names[i]+(b?' −'+rent[i]/2:'')+'</div><div class="bubble" '+(t?'':'hidden')+'>'+t+'</div></div>'}).join('')
+$('cards').innerHTML=names.map((n,i)=>'<button data-i="'+i+'" class="card '+(s.why[i]?'bad':'')+'">'+actor(i,!!s.why[i],false,true)+'<span><b>'+n+'　¥'+rent[i]+'</b>'+rules()[i]+'</span></button>').join('')
+$('bill').innerHTML=amount(s);$('delta').textContent=s.net>=best()-(stage===2?0:150)?'已达标 ✓':'还差 ¥'+(best()-(stage===2?0:150)-s.net)
+$('note').textContent=message||s.why.map((w,i)=>w?names[i]+' · '+w:'').filter(Boolean).join('　 /　 ')||'广播里只剩电流声。今天居然没人投诉。'
+$('undo').disabled=!historyList.length
+document.querySelectorAll('[data-i="'+selected+'"]').forEach(e=>e.classList.add('selected','chosen'))
+reply=setTimeout(()=>document.querySelectorAll('.bubble').forEach((e,i)=>{if(!s.why[i])e.hidden=true;else if(i===1&&stage)e.textContent='我都背会副歌了！'}),2500)
+}
+function target(x,y){
+let hit=document.elementFromPoint(x,y)?.closest('.person'),j=hit?+hit.dataset.i:-1,box=$('scene').getBoundingClientRect()
+if(x<box.left||x>=box.right||y<box.top||y>box.bottom)return null
+let r=j>=0?pos[j]:Math.floor((x-box.left)*3/box.width)
+return {r,j,a:plan(selected,r,j)}}
+function preview(t){
+let key=t?t.r+','+t.j:'out';if(drag.key===key)return;drag.key=key
+draw();clearTimeout(reply);if(!t)return
+let rooms=document.querySelectorAll('.room');rooms[t.r].classList.add('target')
+if(!t.a){$('note').textContent='房间满了。对准一位租客松手，双方就能换房。';return}
+let s=score(t.a),before=score(pos),diff=s.net-before.net
+$('bill').innerHTML=amount(s);$('delta').textContent='预计 '+(diff>=0?'+':'')+diff+' 元'
+$('note').textContent=(t.j>=0&&t.j!==selected?'与'+names[t.j]+'交换':'搬到 '+(201+t.r))+'　'+s.why.map((w,i)=>w?names[i]+' · '+w:'').filter(Boolean).join(' / ')
+document.querySelectorAll('.person').forEach((e,i)=>{if(!!s.why[i]!==!!before.why[i]){rooms[t.a[i]].classList.add('affected');e.innerHTML=actor(i,!!s.why[i],true)+'<div class="bubble">'+names[i]+(s.why[i]?'：'+s.why[i]+'！':'：太好了！')+'</div>'}})}
+function apply(t){let old=score(pos),msg='';if(t&&t.a&&String(pos)!==String(t.a)){historyList.push(pos);pos=t.a}else if(t&&!t.a)msg='这里已经满了，拖到住户身上可以交换。';selected=-1;draw(msg,old)}
+function cancel(){drag?.ghost?.remove();drag=null;selected=-1;draw()}
+document.onpointerdown=e=>{
+if(e.button!==0||drag||$('dialog').open)return
+let h=e.target.closest('[data-i]')
+if(!h){if(selected>=0&&e.target.closest('#scene'))apply(target(e.clientX,e.clientY));return}
+e.preventDefault();let i=+h.dataset.i
+drag={i,x:e.clientX,y:e.clientY,prev:selected};selected=i}
+document.onpointermove=e=>{if(!drag)return;let {clientX:x,clientY:y}=e
+if(!drag.ghost){if(Math.hypot(x-drag.x,y-drag.y)<6)return;let g=document.createElement('div');g.className='ghost';g.innerHTML=actor(selected);document.body.append(g);drag.ghost=g}
+drag.ghost.style.left=x+'px';drag.ghost.style.top=y+'px';preview(target(x,y))}
+document.onpointerup=e=>{if(!drag)return;let d=drag;drag=null
+if(d.ghost){d.ghost.remove();apply(target(e.clientX,e.clientY))}
+else if(d.prev>=0&&d.prev!==d.i){selected=d.prev;apply({a:plan(selected,pos[d.i],d.i)})}
+else{selected=d.prev===d.i?-1:d.i;draw(selected<0?'':'已选 '+names[selected]+'，点击房间空白处搬入，或点击另一位住户互换。')}}
+document.onpointercancel=cancel;window.onblur=()=>{if(drag)cancel()}
+$('undo').onclick=()=>{if(historyList.length)pos=historyList.pop();cancel()}
+$('reset').onclick=()=>{pos=origin.slice();historyList=[];cancel()}
+document.onkeydown=e=>{if($('dialog').open)return;if(e.key==='Escape')cancel();if(e.ctrlKey&&e.key==='z')$('undo').click()}
+function modal(title,body,label,action){let d=$('dialog');d.innerHTML='<h2>'+title+'</h2><p>'+body+'</p><nav><button id="close">继续调整</button>'+(label?'<button class="primary" id="next">'+label+'</button>':'')+'</nav>';d.showModal();$('close').onclick=()=>d.close();if(label)$('next').onclick=()=>{d.close();action()}}
+$('help').onclick=()=>modal('桂花里 · 租住公约','共三幕，每幕是一个独立的租金测算。三间房各住两人。<br><br>红色住户不满意，租金减半。每位住户与本幕开始时相比换了房，收取一次 ¥150 搬迁费。试排免费，签约后保留布局。<br><br>傍晚开始，阿弦的琴声影响自己房间和左右相邻房间。入夜后 202 和 203 之间加装隔音墙，阿梨还想把猫带到 201。')
+$('done').onclick=()=>{let s=score(pos),b=best(),ok=s.net>=b-(stage===2?0:150)
+modal((ok?'签约成功':'再想想')+' · ¥'+s.net,(ok?(s.net===b?'已达到最高收益。':'离最高收益还差 ¥'+(b-s.net)+'。'):'离目标还差 ¥'+(b-(stage===2?0:150)-s.net)+'。')+'<br><br>房东日记<br>'+ (s.why[1]&&stage?'阿弦说他有了固定听众。听众问我能不能退票。':s.why[0]?'阿弦今天打了八个喷嚏。猫打了九个。':s.why[3]?'小余第三次路过阿梨家，说是顺路。':s.why[2]?(stage?'猫躲在床底。小余说他也能进去。':'猫往 203 的方向挪了三厘米。'):s.why[1]?'小满在书上画了一条线，要求室友不许越界。':['小余交了房租。猫收了押金，一根冻干。','小满终于安静了。阿弦问我，他是不是过气了。','烟花停了。猫睡在小余枕头上，小余睡在枕头旁边。'][stage]),ok?(stage===2?'重新试玩':'进入下一幕'):'',()=>{stage=(stage+1)%3;origin=stage?pos.slice():[0,0,1,2];$('reset').click()})}
+draw()
+</script></html>
+
+
+
